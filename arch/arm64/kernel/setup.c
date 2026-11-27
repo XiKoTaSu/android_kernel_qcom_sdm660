@@ -296,6 +296,38 @@ u64 __cpu_logical_map[NR_CPUS] = { [0 ... NR_CPUS-1] = INVALID_HWID };
 
 void __init __weak init_random_pool(void) { }
 
+
+/*
+ * ABL appends "disable_uart" to the kernel command line on this platform.
+ * The stock 4.4 kernel honoured that token by keeping the boot console
+ * silent; this tree has no consumer for it, but strip it before any early
+ * parameter parsing so the UART console stays usable for bring-up logs.
+ */
+static void __init h7000_drop_boot_arg(char *cmdline, const char *arg)
+{
+	size_t arg_len = strlen(arg);
+	char *p = cmdline;
+	char *dst = cmdline;
+
+	while (*p) {
+		char *tok = p;
+		size_t len;
+
+		while (*p && *p != ' ')
+			p++;
+		len = p - tok;
+		if (len != arg_len || memcmp(tok, arg, arg_len)) {
+			memmove(dst, tok, len);
+			dst += len;
+			if (*p)
+				*dst++ = ' ';
+		}
+		while (*p == ' ')
+			p++;
+	}
+	*dst = '\0';
+}
+
 void __init setup_arch(char **cmdline_p)
 {
 	init_mm.start_code = (unsigned long) _text;
@@ -309,6 +341,9 @@ void __init setup_arch(char **cmdline_p)
 	early_ioremap_init();
 
 	setup_machine_fdt(__fdt_pointer);
+
+	h7000_drop_boot_arg(boot_command_line, "disable_uart");
+	h7000_drop_boot_arg(boot_command_line, "androidboot.disable_uart");
 
 	/*
 	 * Initialise the static keys early as they may be enabled by the
