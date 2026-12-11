@@ -95,6 +95,9 @@
 	pinctrl-1 = <&mdss_dsi_suspend &mdss_te_suspend>;
 	qcom,platform-reset-gpio = <&tlmm 53 0>;
 	qcom,platform-te-gpio = <&tlmm 59 0>;
+	qcom,platform-strength-ctrl = [ff 06 ff 06 ff 06 ff 06 ff 00];
+	qcom,platform-regulator-settings = [1d 1d 1d 1d 1d];
+	qcom,platform-lane-config = <0x100f 0x100f 0x100f 0x100f 0x108f>;
 };
 
 &mdss_dsi1 {
@@ -104,6 +107,9 @@
 	pinctrl-1 = <&mdss_dsi_suspend &mdss_te_suspend>;
 	qcom,platform-reset-gpio = <&tlmm 53 0>;
 	qcom,platform-te-gpio = <&tlmm 59 0>;
+	qcom,platform-strength-ctrl = [ff 06 ff 06 ff 06 ff 06 ff 00];
+	qcom,platform-regulator-settings = [1d 1d 1d 1d 1d];
+	qcom,platform-lane-config = <0x100f 0x100f 0x100f 0x100f 0x108f>;
 };
 
 &mdss_dp_ctrl {

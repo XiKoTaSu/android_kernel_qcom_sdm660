@@ -1906,18 +1906,16 @@ static void print_ctx_regs(struct arm_smmu_device *smmu, struct arm_smmu_cfg
 		(fsr & FSR_MULTI) ? "MULTI " : "");
 
 	if (cfg->fmt == ARM_SMMU_CTX_FMT_AARCH32_S) {
-		dev_err(smmu->dev, "TTBR0  = 0x%pK\n",
-			(void *) (unsigned long)
-			readl_relaxed(cb_base + ARM_SMMU_CB_TTBR0));
-		dev_err(smmu->dev, "TTBR1  = 0x%pK\n",
-			(void *) (unsigned long)
-			readl_relaxed(cb_base + ARM_SMMU_CB_TTBR1));
+		dev_err(smmu->dev, "TTBR0  = 0x%016llx\n",
+			(u64)readl_relaxed(cb_base + ARM_SMMU_CB_TTBR0));
+		dev_err(smmu->dev, "TTBR1  = 0x%016llx\n",
+			(u64)readl_relaxed(cb_base + ARM_SMMU_CB_TTBR1));
 	} else {
-		dev_err(smmu->dev, "TTBR0  = 0x%pK\n",
-			(void *) readq_relaxed(cb_base + ARM_SMMU_CB_TTBR0));
+		dev_err(smmu->dev, "TTBR0  = 0x%016llx\n",
+			(u64)readq_relaxed(cb_base + ARM_SMMU_CB_TTBR0));
 		if (stage1)
-			dev_err(smmu->dev, "TTBR1  = 0x%pK\n",
-				(void *) readq_relaxed(cb_base +
+			dev_err(smmu->dev, "TTBR1  = 0x%016llx\n",
+				(u64)readq_relaxed(cb_base +
 					ARM_SMMU_CB_TTBR1));
 	}
 
@@ -2690,7 +2688,7 @@ static int arm_smmu_init_domain_context(struct iommu_domain *domain,
 			cfg->irptndx = atomic_inc_return(&smmu->irptndx);
 			cfg->irptndx %= smmu->num_context_irqs;
 		} else {
-			cfg->irptndx = cfg->cbndx;
+			cfg->irptndx = cfg->cbndx % smmu->num_context_irqs;
 		}
 
 		/*
@@ -5797,14 +5795,13 @@ static int arm_smmu_device_dt_probe(struct platform_device *pdev)
 
 	if (smmu->version == ARM_SMMU_V2) {
 		if (smmu->num_context_banks > smmu->num_context_irqs) {
-		dev_err(dev,
-			"found %d context interrupt(s) but have %d context banks. assuming %d context interrupts.\n",
-			smmu->num_context_irqs, smmu->num_context_banks,
-			smmu->num_context_banks);
-			return -ENODEV;	
+			dev_warn(dev,
+				"found %d context interrupt(s) but have %d context banks; sharing IRQs.\n",
+				smmu->num_context_irqs, smmu->num_context_banks);
+		} else {
+			/* Ignore superfluous interrupts */
+			smmu->num_context_irqs = smmu->num_context_banks;
 		}
-		/* Ignore superfluous interrupts */
-		smmu->num_context_irqs = smmu->num_context_banks;
 	}
 
 	for (i = 0; i < smmu->num_global_irqs; ++i) {
