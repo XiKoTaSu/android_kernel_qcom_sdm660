@@ -59,3 +59,9 @@
 &tavil_snd {
 	qcom,msm-mbhc-moist-cfg = <0>, <0>, <3>;
 };
+
+&bluetooth {
+	qca,bt-vdd-core-current-level = <15000>;
+	qca,bt-vdd-pa-current-level = <15000>;
+	qca,bt-vdd-ldo-current-level = <15000>;
+};

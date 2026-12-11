@@ -289,15 +289,18 @@ static int msm_hs_ioctl(struct uart_port *uport, unsigned int cmd,
 		return -ENODEV;
 
 	switch (cmd) {
-	case MSM_ENABLE_UART_CLOCK: {
+	case MSM_ENABLE_UART_CLOCK:
+	case 0x5441: {
 		ret = msm_hs_request_clock_on(&msm_uport->uport);
 		break;
 	}
-	case MSM_DISABLE_UART_CLOCK: {
+	case MSM_DISABLE_UART_CLOCK:
+	case 0x5442: {
 		ret = msm_hs_request_clock_off(&msm_uport->uport);
 		break;
 	}
-	case MSM_GET_UART_CLOCK_STATUS: {
+	case MSM_GET_UART_CLOCK_STATUS:
+	case 0x5443: {
 		/* Return value 0 - UART CLOCK is OFF
 		 * Return value 1 - UART CLOCK is ON
 		 */
@@ -3460,6 +3463,7 @@ static int msm_hs_probe(struct platform_device *pdev)
 	msm_uport->bam_rx_ep_pipe_index =
 			pdata->bam_rx_ep_pipe_index;
 	msm_uport->wakeup.enabled = true;
+	msm_uport->wakeup.freed = true;
 
 	uport->iotype = UPIO_MEM;
 	uport->fifosize = 64;
