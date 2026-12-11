@@ -751,10 +751,11 @@ CONFIG_DEBUG_ALIGN_RODATA=y
 CONFIG_BACKLIGHT_LCD_SUPPORT=y
 CONFIG_BACKLIGHT_CLASS_DEVICE=y
 
-# NOTE: CONFIG_TOUCHSCREEN_FTS is deliberately NOT enabled.  focaltech_core.c
-# calls of_drm_find_panel(), which only exists with CONFIG_DRM_PANEL; this tree
-# drives the panel through fbdev MDSS, so enabling it breaks the build with
-# -Werror,-Wimplicit-function-declaration.  Touch is not needed to boot.
+CONFIG_BACKLIGHT_KTZ8864=y
+CONFIG_TOUCHSCREEN_FTS=y
+CONFIG_INITRAMFS_IGNORE_SKIP_FLAG=y
+CONFIG_QCA_CLD_WLAN=y
+CONFIG_QCA_CLD_WLAN_PROFILE="default"
 
 # Pstore / ramoops - required to capture the console+panic dump of a failed boot
 CONFIG_PSTORE=y
