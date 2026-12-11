@@ -459,6 +459,7 @@ static int kgsl_pwrctrl_cx_ipeak_init(struct kgsl_device *device)
 				pwr->cx_ipeak_pwr_limit);
 		if (ret) {
 			kgsl_pwr_limits_del(pwr->cx_ipeak_pwr_limit);
+			pwr->cx_ipeak_pwr_limit = NULL;
 			if (ret != -ENOENT) {
 				dev_err(device->dev,
 					"Failed to register GPU-CX-Ipeak victim\n");

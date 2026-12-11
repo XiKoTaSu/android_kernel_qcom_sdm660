@@ -592,7 +592,7 @@ static const struct adreno_reglist a512_hwcg_regs[] = {
 static const struct adreno_a5xx_core adreno_gpu_core_a512 = {
 	.base = {
 		DEFINE_ADRENO_REV(ADRENO_REV_A512, 5, 1, 2, ANY_ID),
-		.features = ADRENO_PREEMPTION | ADRENO_64BIT |
+		.features = ADRENO_64BIT |
 			ADRENO_CONTENT_PROTECTION | ADRENO_CPZ_RETENTION,
 		.gpudev = &adreno_a5xx_gpudev,
 		.gmem_size = (SZ_256K + SZ_16K),
