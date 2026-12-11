@@ -37,7 +37,7 @@
 #include <linux/of_device.h>
 #include <linux/of_gpio.h>
 #include <linux/of_irq.h>
-#if defined(CONFIG_DRM)
+#if defined(CONFIG_DRM_PANEL)
 #include <drm/drm_panel.h>
 #elif defined(CONFIG_FB)
 #include <linux/notifier.h>
@@ -67,7 +67,7 @@
 *****************************************************************************/
 struct fts_ts_data *fts_data;
 
-#if defined(CONFIG_DRM)
+#if defined(CONFIG_DRM_PANEL)
 static struct drm_panel *active_panel;
 #endif
 
@@ -1244,7 +1244,7 @@ static int fts_parse_dt(struct device *dev, struct fts_ts_platform_data *pdata)
 	return 0;
 }
 
-#if defined(CONFIG_DRM)
+#if defined(CONFIG_DRM_PANEL)
 static void fts_resume_work(struct work_struct *work)
 {
 	struct fts_ts_data *ts_data = container_of(work, struct fts_ts_data,
@@ -1489,7 +1489,7 @@ static int fts_ts_probe_entry(struct fts_ts_data *ts_data)
 		FTS_ERROR("init fw upgrade fail");
 	}
 
-#if defined(CONFIG_DRM)
+#if defined(CONFIG_DRM_PANEL)
 	if (ts_data->ts_workqueue) {
 		INIT_WORK(&ts_data->resume_work, fts_resume_work);
 	}
@@ -1573,7 +1573,7 @@ static int fts_ts_remove_entry(struct fts_ts_data *ts_data)
 	if (ts_data->ts_workqueue)
 		destroy_workqueue(ts_data->ts_workqueue);
 
-#if defined(CONFIG_DRM)
+#if defined(CONFIG_DRM_PANEL)
 	if (active_panel)
 		drm_panel_notifier_unregister(active_panel, &ts_data->fb_notif);
 
@@ -1693,6 +1693,9 @@ static int fts_ts_resume(struct device *dev)
 *****************************************************************************/
 static int fts_ts_check_dt(struct device_node *np)
 {
+#if !defined(CONFIG_DRM_PANEL)
+	return 0;
+#else
 	int i;
 	int count;
 	struct device_node *node;
@@ -1713,6 +1716,7 @@ static int fts_ts_check_dt(struct device_node *np)
 	}
 
 	return -ENODEV;
+#endif
 }
 
 static int fts_ts_check_default_tp(struct device_node *dt, const char *prop)
@@ -1772,7 +1776,8 @@ static int fts_ts_probe(struct i2c_client *client, const struct i2c_device_id *i
 		return -ENODEV;
 	}
 
-	if (fts_ts_check_dt(dp)) {
+	if (!of_device_is_compatible(dp, "focaltech,fts") &&
+	    fts_ts_check_dt(dp)) {
 		if (!fts_ts_check_default_tp(dp, "qcom,i2c-touch-active"))
 			ret = -EPROBE_DEFER;
 		else
@@ -1816,6 +1821,7 @@ static const struct i2c_device_id fts_ts_id[] = {
 	{},
 };
 static const struct of_device_id fts_dt_match[] = {
+    {.compatible = "focaltech,fts", },
     {.compatible = "focaltech,fts_ts", },
     {},
 };

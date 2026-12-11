@@ -5005,6 +5005,11 @@ static int fts_probe(struct i2c_client *client, const struct i2c_device_id *idp)
 	int error = 0;
 	struct device_node *dp = client->dev.of_node;
 
+	if (dp && of_device_is_compatible(dp, "focaltech,fts")) {
+		pr_info("H7000: Focaltech device, skip ST driver\n");
+		return -ENODEV;
+	}
+
 	if (check_dt(dp)) {
 		if (!check_default_tp(dp, "qcom,i2c-touch-active"))
 			error = -EPROBE_DEFER;
