@@ -3,7 +3,7 @@ on:
   workflow_call:
   workflow_dispatch:
   push:
-  
+
 jobs:
   build:
     name: build
@@ -22,20 +22,10 @@ jobs:
       - name: Prepare environment
         run: |
           sudo apt-get update
-          sudo apt-get install git automake flex lzop bison gperf build-essential zip curl zlib1g-dev g++-multilib libxml2-utils bzip2 libbz2-dev libbz2-1.0 libghc-bzlib-dev squashfs-tools pngcrush schedtool dpkg-dev liblz4-tool make optipng maven libssl-dev pwgen libswitch-perl policycoreutils minicom libxml-sax-base-perl libxml-simple-perl bc libc6-dev-i386 lib32ncurses5-dev libx11-dev lib32z-dev libgl1-mesa-dev xsltproc unzip device-tree-compiler python2 python3
+          sudo apt-get install -y git bc bison build-essential ccache curl device-tree-compiler flex libelf-dev libssl-dev lz4 lzop python2 python3 unzip zip zlib1g-dev gcc-9-aarch64-linux-gnu binutils-aarch64-linux-gnu
           mkdir -p $GITHUB_WORKSPACE/workdir
           cd $GITHUB_WORKSPACE/workdir
-          echo "BUILD_TIME=$(TZ=Asia/Shanghai date "+%Y%m%d%H%M")" >> $GITHUB_ENV
-
-      - name: Get clang toolchain
-        run: |
-          wget https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/android13-release/clang-r450784d.tar.gz -O $GITHUB_WORKSPACE/workdir/aosp_clang-r450784d.tar.gz
-          mkdir $GITHUB_WORKSPACE/workdir/clang
-          tar zxvf $GITHUB_WORKSPACE/workdir/aosp_clang-r450784d.tar.gz -C $GITHUB_WORKSPACE/workdir/clang
-
-      - name: Get gcc toolchain
-        run: |
-          git clone https://github.com/LineageOS/android_prebuilts_gcc_linux-x86_aarch64_aarch64-linux-android-4.9 -b lineage-19.1 --depth=1 $GITHUB_WORKSPACE/workdir/gcc
+          echo "BUILD_TIME=$(TZ=Asia/Shanghai date +%Y%m%d%H%M)" >> $GITHUB_ENV
 
       - name: Clone kernel source
         run: |
@@ -44,23 +34,21 @@ jobs:
       - name: Setting up ccache
         uses: hendrikmuhs/ccache-action@v1.2
         with:
-         key: build-kernel-mido-kernel
+         key: build-kernel-h7000-gcc9
          max-size: 2G
 
       - name: Build kernel
         run: |
+          set -o pipefail
           export KBUILD_BUILD_HOST=Github-Action
-          export KBUILD_BUILD_USER=$(echo ${{ github.actor }})
-          export ARCH="arm64"
-          export SUBARCH="arm64"
-          export CROSS_COMPILE="$GITHUB_WORKSPACE/workdir/gcc/bin/aarch64-linux-android-"          
-          export PATH="$GITHUB_WORKSPACE/workdir/clang/bin:$GITHUB_WORKSPACE/workdir/gcc/bin/:$PATH"
-          export LLVM=1
-          export CC="ccache clang"
-          export LD="ld.lld"
+          export KBUILD_BUILD_USER=${{ github.actor }}
+          export ARCH=arm64
+          export SUBARCH=arm64
+          export CROSS_COMPILE=aarch64-linux-gnu-
+          sudo ln -sf /usr/bin/aarch64-linux-gnu-gcc-9 /usr/local/bin/aarch64-linux-gnu-gcc
           cd $GITHUB_WORKSPACE/workdir/source
-          make O=out vendor/sdm660-perf_defconfig
-          make -j$(nproc --all) O=out 2>&1 | tee kernel.log
+          make O=out CC="aarch64-linux-gnu-gcc" vendor/sdm660-perf_defconfig
+          make -j$(nproc --all) O=out CC="ccache aarch64-linux-gnu-gcc" KCFLAGS="-Wno-error" Image.gz vendor/qcom/eebbk/sda660-mtp-H7000.dtb 2>&1 | tee kernel.log
           # Qualcomm boot images carry the DTB appended to the kernel (Image.gz-dtb).
           # CONFIG_BUILD_ARM64_APPENDED_DTB_IMAGE is not enabled in this tree, so build it
           # explicitly instead of relying on the kconfig target.
@@ -78,7 +66,7 @@ jobs:
       - name: Check kernel file
         run: |
           cd $GITHUB_WORKSPACE/workdir/source
-          if [ -f out/arch/arm64/boot/Image.gz ]; then
+          if [ -f out/arch/arm64/boot/Image.gz-dtb ]; then
               echo "CHECK_FILE_IS_OK=true" >> $GITHUB_ENV
           else
               echo "Kernel output file is empty"
@@ -98,7 +86,7 @@ jobs:
         with:
           name: kernel-dtb-4.19
           path: workdir/source/out/arch/arm64/boot/Image.gz-dtb
-          
+
       - name: Upload dtb file
         if: env.CHECK_FILE_IS_OK == 'true'
         uses: actions/upload-artifact@v4
