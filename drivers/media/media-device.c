@@ -142,6 +142,30 @@ static long media_device_enum_entities(struct media_device *mdev, void *arg)
 			entd->type = MEDIA_ENT_T_DEVNODE_UNKNOWN;
 	}
 
+	/*
+	 * Legacy 4.4 msmb_camera.h compatibility for prebuilt Qualcomm
+	 * camera HAL/mm-camera userspace (clover & H7000 blobs check
+	 * ent.type + ent.group_id via mct_util_match_subdev_type).
+	 */
+	if (!strcmp(mdev->model, "msm_config") ||
+	    !strcmp(mdev->model, "msm_camera")) {
+		if (ent->function == MEDIA_ENT_F_IO_V4L) {
+			entd->type = MEDIA_ENT_F_IO_V4L;
+			entd->group_id = 2;
+		} else if (ent->function >= (MEDIA_ENT_F_OLD_BASE + 0xF00) &&
+			   ent->function <= (MEDIA_ENT_F_OLD_BASE + 0xF15)) {
+			u32 idx = ent->function - (MEDIA_ENT_F_OLD_BASE + 0xF00);
+
+			entd->type = MEDIA_ENT_F_V4L2_SUBDEV_UNKNOWN;
+			if (idx == 1)
+				entd->group_id = 13; /* BUF_MNGR */
+			else if (idx == 13)
+				entd->group_id = 1;  /* CSID */
+			else
+				entd->group_id = idx;
+		}
+	}
+
 	memcpy(&entd->raw, &ent->info, sizeof(ent->info));
 
 	return 0;
