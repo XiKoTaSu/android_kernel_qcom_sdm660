@@ -615,12 +615,16 @@ static int audio_ref_clk_probe(struct platform_device *pdev)
 	if (clk_gpio > 0) {
 		ret = gpio_request(clk_gpio, "EXT_CLK");
 		if (ret) {
-			dev_err(&pdev->dev,
-				"Request ext clk gpio failed %d, err:%d\n",
+			/*
+			 * H7000: PM660 gpiochip only exposes 3 GPIOs; keep
+			 * probing without EXT_CLK GPIO so clock_audio still
+			 * registers.
+			 */
+			dev_warn(&pdev->dev,
+				"Request ext clk gpio %d failed, err:%d (continuing)\n",
 				clk_gpio, ret);
-			return ret;
-		}
-		if (of_property_read_bool(pdev->dev.of_node,
+			clk_priv->audio_clk.gpio = -EINVAL;
+		} else if (of_property_read_bool(pdev->dev.of_node,
 				"qcom,node_has_rpm_clock")) {
 			clk_priv->audio_clk.gpio = clk_gpio;
 		}

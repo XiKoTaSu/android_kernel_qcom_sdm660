@@ -165,6 +165,10 @@
 	status = "okay";
 };
 
+&clock_audio_native {
+	status = "okay";
+};
+
 &wcd_rst_gpio {
 	status = "disabled";
 };

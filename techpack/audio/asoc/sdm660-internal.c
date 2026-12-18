@@ -1147,12 +1147,34 @@ static void msm_sdw_mi2s_snd_shutdown(struct snd_pcm_substream *substream)
 				ret);
 }
 
+static struct snd_soc_component *
+msm_int_find_anlg_comp(struct snd_soc_pcm_runtime *rtd)
+{
+	struct snd_soc_component *component =
+		snd_soc_rtdcom_lookup(rtd, "pmic_analog_codec");
+	struct device_node *np;
+	struct snd_soc_component *c;
+
+	if (component)
+		return component;
+	np = of_find_compatible_node(NULL, NULL, "qcom,pmic-analog-codec");
+	if (!np || !rtd->card)
+		return NULL;
+	list_for_each_entry(c, &rtd->card->component_dev_list, card_list) {
+		if (c->dev && c->dev->of_node == np) {
+			component = c;
+			break;
+		}
+	}
+	of_node_put(np);
+	return component;
+}
+
 static int msm_int_mi2s_snd_startup(struct snd_pcm_substream *substream)
 {
 	struct snd_soc_pcm_runtime *rtd = substream->private_data;
 	struct snd_soc_dai *cpu_dai = rtd->cpu_dai;
-	struct snd_soc_component *component =
-				snd_soc_rtdcom_lookup(rtd, "pmic_analog_codec");
+	struct snd_soc_component *component = msm_int_find_anlg_comp(rtd);
 	int ret = 0;
 	struct msm_asoc_mach_data *pdata = NULL;
 
@@ -1171,6 +1193,17 @@ static int msm_int_mi2s_snd_startup(struct snd_pcm_substream *substream)
 				__func__, ret);
 		return ret;
 	}
+	if (rtd->dai_link->name &&
+	    !strcmp(rtd->dai_link->name, LPASS_BE_SEC_MI2S_RX)) {
+		ret = msm_int_enable_dig_cdc_clk(component, 1, true);
+		dev_info(rtd->card->dev,
+			 "%s: H7000 INT_MCLK0(INT0) enable ret %d\n",
+			 __func__, ret);
+		ret = msm_anlg_cdc_mclk_enable(component, 1, true);
+		dev_info(rtd->card->dev,
+			 "%s: H7000 anlg mclk enable ret %d\n",
+			 __func__, ret);
+	}
 	ret = snd_soc_dai_set_fmt(cpu_dai, SND_SOC_DAIFMT_CBS_CFS);
 	if (ret < 0)
 		pr_err("%s: set fmt cpu dai failed; ret=%d\n", __func__, ret);
@@ -1180,6 +1213,7 @@ static int msm_int_mi2s_snd_startup(struct snd_pcm_substream *substream)
 
 static void msm_int_mi2s_snd_shutdown(struct snd_pcm_substream *substream)
 {
+	struct snd_soc_pcm_runtime *rtd = substream->private_data;
 	int ret;
 
 	pr_debug("%s(): substream = %s  stream = %d\n", __func__,
@@ -1189,6 +1223,17 @@ static void msm_int_mi2s_snd_shutdown(struct snd_pcm_substream *substream)
 	if (ret < 0)
 		pr_err("%s:clock disable failed; ret=%d\n", __func__,
 				ret);
+	if (rtd && rtd->dai_link && rtd->dai_link->name &&
+	    !strcmp(rtd->dai_link->name, LPASS_BE_SEC_MI2S_RX)) {
+		struct snd_soc_component *component =
+			msm_int_find_anlg_comp(rtd);
+		if (component) {
+			msm_anlg_cdc_mclk_enable(component, 0, true);
+			msm_int_enable_dig_cdc_clk(component, 0, true);
+			dev_info(rtd->card->dev,
+				 "%s: H7000 INT_MCLK0 released\n", __func__);
+		}
+	}
 }
 
 static void *def_msm_int_wcd_mbhc_cal(void)
@@ -2658,8 +2703,11 @@ static struct snd_soc_dai_link msm_mi2s_be_dai_links[] = {
 		.stream_name = "Secondary MI2S Playback",
 		.cpu_dai_name = "msm-dai-q6-mi2s.1",
 		.platform_name = "msm-pcm-routing",
-		.codec_name = "msm-stub-codec.1",
-		.codec_dai_name = "msm-stub-rx",
+		.num_codecs = 2,
+		.codecs = (struct snd_soc_dai_link_component[]){
+			{ .name = "tfa98xx.2-0034", .dai_name = "tfa98xx-aif-2-34" },
+			{ .name = "tfa98xx.2-0035", .dai_name = "tfa98xx-aif-2-35" },
+		},
 		.no_pcm = 1,
 		.dpcm_playback = 1,
 		.id = MSM_BACKEND_DAI_SECONDARY_MI2S_RX,

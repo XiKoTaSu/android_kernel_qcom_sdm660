@@ -9,6 +9,8 @@
 #include <linux/bitops.h>
 #include <linux/slab.h>
 #include <linux/clk.h>
+#include <linux/clk-provider.h>
+#include <linux/pinctrl/consumer.h>
 #include <linux/of_device.h>
 #include <sound/core.h>
 #include <sound/pcm.h>
@@ -20,6 +22,9 @@
 #include <dsp/q6core.h>
 #include "msm-dai-q6-v2.h"
 #include <asoc/core.h>
+
+extern int msm_anlg_cdc_mclk_enable(struct snd_soc_component *component,
+				    int mclk_enable, bool dapm);
 
 #define MSM_DAI_PRI_AUXPCM_DT_DEV_ID 1
 #define MSM_DAI_SEC_AUXPCM_DT_DEV_ID 2
@@ -5338,10 +5343,140 @@ static int msm_dai_q6_dai_mi2s_remove(struct snd_soc_dai *dai)
 	return 0;
 }
 
+static const char * const h7000_ref_clk_names[] = {
+	"audio_ap_clk",
+	"audio_ext_pmi_clk",
+	"audio_ext_pm660_pmi_clk",
+	"audio_lpass_mclk",
+};
+#define H7000_NUM_REF_CLKS ARRAY_SIZE(h7000_ref_clk_names)
+static struct clk *h7000_ref_clks[H7000_NUM_REF_CLKS];
+
+static struct clk *h7000_get_ref_clk(const char *want)
+{
+	struct device_node *np;
+	struct of_phandle_args clkspec;
+	struct clk *clk;
+	int i;
+
+	for_each_compatible_node(np, NULL, "qcom,audio-ref-clk") {
+		if (!of_device_is_available(np))
+			continue;
+		memset(&clkspec, 0, sizeof(clkspec));
+		clkspec.np = np;
+		clkspec.args_count = 1;
+		for (i = 0; i < 8; i++) {
+			clkspec.args[0] = i;
+			clk = of_clk_get_from_provider(&clkspec);
+			if (IS_ERR(clk))
+				break;
+			if (!strcmp(__clk_get_name(clk), want)) {
+				of_node_put(np);
+				return clk;
+			}
+			clk_put(clk);
+		}
+	}
+	return ERR_PTR(-ENODEV);
+}
+
+static void h7000_put_ref_clks(struct device *dev)
+{
+	int ci;
+
+	for (ci = H7000_NUM_REF_CLKS - 1; ci >= 0; ci--) {
+		if (!h7000_ref_clks[ci])
+			continue;
+		clk_disable_unprepare(h7000_ref_clks[ci]);
+		dev_info(dev, "H7000 ref clk %s released\n",
+			 h7000_ref_clk_names[ci]);
+	}
+}
+
+static struct snd_soc_component *h7000_find_anlg_cdc(struct snd_soc_card *card)
+{
+	struct device_node *np =
+		of_find_compatible_node(NULL, NULL, "qcom,pmic-analog-codec");
+	struct snd_soc_component *c;
+	struct snd_soc_component *acomp = NULL;
+
+	if (!np || !card)
+		return NULL;
+	list_for_each_entry(c, &card->component_dev_list, card_list) {
+		if (c->dev && c->dev->of_node == np) {
+			acomp = c;
+			break;
+		}
+	}
+	of_node_put(np);
+	return acomp;
+}
+
 static int msm_dai_q6_mi2s_startup(struct snd_pcm_substream *substream,
 				   struct snd_soc_dai *dai)
 {
+	if (dai->id == MSM_SEC_MI2S) {
+		struct snd_soc_pcm_runtime *rtd = substream->private_data;
+		struct snd_soc_card *card = rtd->card;
+		struct snd_soc_component *acomp = h7000_find_anlg_cdc(card);
+		int ci;
 
+		if (acomp) {
+			int rc = msm_anlg_cdc_mclk_enable(acomp, 1, true);
+			dev_info(card->dev,
+				 "%s: H7000 SEC anlg mclk enable ret %d\n",
+				 __func__, rc);
+		} else {
+			dev_info(card->dev,
+				 "%s: H7000 analog codec not found\n",
+				 __func__);
+		}
+		for (ci = 0; ci < H7000_NUM_REF_CLKS; ci++) {
+			int ret;
+
+			if (!h7000_ref_clks[ci]) {
+				struct clk *c = h7000_get_ref_clk(
+					h7000_ref_clk_names[ci]);
+				if (IS_ERR(c))
+					continue;
+				h7000_ref_clks[ci] = c;
+			}
+			ret = clk_prepare_enable(h7000_ref_clks[ci]);
+			dev_info(card->dev,
+				 "%s: H7000 ref clk %s prepare_enable ret %d\n",
+				 __func__, h7000_ref_clk_names[ci], ret);
+		}
+		{
+			struct afe_clk_set ck;
+			int r2;
+
+			memset(&ck, 0, sizeof(ck));
+			ck.clk_set_minor_version = AFE_API_VERSION_I2S_CONFIG;
+			ck.clk_id = Q6AFE_LPASS_CLK_ID_INT_MCLK_0;
+			ck.clk_freq_in_hz = Q6AFE_LPASS_OSR_CLK_9_P600_MHZ;
+			ck.clk_attri = Q6AFE_LPASS_CLK_ATTRIBUTE_COUPLE_NO;
+			ck.clk_root = Q6AFE_LPASS_CLK_ROOT_DEFAULT;
+			ck.enable = 1;
+			r2 = afe_set_lpass_clock_v2(AFE_PORT_ID_INT0_MI2S_RX,
+						     &ck);
+			dev_info(card->dev,
+				 "%s: H7000 INT0 INT_MCLK0 clk ret %d\n",
+				 __func__, r2);
+
+			memset(&ck, 0, sizeof(ck));
+			ck.clk_set_minor_version = AFE_API_VERSION_I2S_CONFIG;
+			ck.clk_id = Q6AFE_LPASS_CLK_ID_MCLK_1;
+			ck.clk_freq_in_hz = Q6AFE_LPASS_OSR_CLK_9_P600_MHZ;
+			ck.clk_attri = Q6AFE_LPASS_CLK_ATTRIBUTE_COUPLE_NO;
+			ck.clk_root = Q6AFE_LPASS_CLK_ROOT_DEFAULT;
+			ck.enable = 1;
+			r2 = afe_set_lpass_clock_v2(AFE_PORT_ID_SECONDARY_MI2S_RX,
+						     &ck);
+			dev_info(card->dev,
+				 "%s: H7000 SEC MCLK_1 id=%d rate=%u ret=%d\n",
+				 __func__, ck.clk_id, ck.clk_freq_in_hz, r2);
+		}
+	}
 	return 0;
 }
 
@@ -5492,6 +5627,32 @@ static int msm_dai_q6_mi2s_prepare(struct snd_pcm_substream *substream,
 		else
 			set_bit(STATUS_PORT_STARTED,
 				dai_data->status_mask);
+	}
+	if (dai->id == MSM_SEC_MI2S && rc >= 0) {
+		struct afe_clk_set ck;
+		int r2;
+
+		memset(&ck, 0, sizeof(ck));
+		ck.clk_set_minor_version = AFE_API_VERSION_I2S_CONFIG;
+		ck.clk_id = Q6AFE_LPASS_CLK_ID_INT_MCLK_0;
+		ck.clk_freq_in_hz = Q6AFE_LPASS_OSR_CLK_9_P600_MHZ;
+		ck.clk_attri = Q6AFE_LPASS_CLK_ATTRIBUTE_COUPLE_NO;
+		ck.clk_root = Q6AFE_LPASS_CLK_ROOT_DEFAULT;
+		ck.enable = 1;
+		r2 = afe_set_lpass_clock_v2(port_id, &ck);
+		dev_info(dai->dev, "%s: H7000 INT_MCLK0(9.6M) clk ret %d\n",
+			 __func__, r2);
+
+		memset(&ck, 0, sizeof(ck));
+		ck.clk_set_minor_version = AFE_API_VERSION_I2S_CONFIG;
+		ck.clk_id = Q6AFE_LPASS_CLK_ID_SEC_MI2S_IBIT;
+		ck.clk_freq_in_hz = Q6AFE_LPASS_IBIT_CLK_1_P536_MHZ;
+		ck.clk_attri = Q6AFE_LPASS_CLK_ATTRIBUTE_COUPLE_NO;
+		ck.clk_root = Q6AFE_LPASS_CLK_ROOT_DEFAULT;
+		ck.enable = 1;
+		r2 = afe_set_lpass_clock_v2(port_id, &ck);
+		dev_info(dai->dev, "%s: H7000 SEC_IBIT id=%d rate=%u ret=%d\n",
+			 __func__, ck.clk_id, ck.clk_freq_in_hz, r2);
 	}
 	if (!test_bit(STATUS_PORT_STARTED, dai_data->hwfree_status)) {
 		set_bit(STATUS_PORT_STARTED, dai_data->hwfree_status);
@@ -5814,6 +5975,18 @@ static void msm_dai_q6_mi2s_shutdown(struct snd_pcm_substream *substream,
 	}
 	if (test_bit(STATUS_PORT_STARTED, dai_data->hwfree_status))
 		clear_bit(STATUS_PORT_STARTED, dai_data->hwfree_status);
+	if (dai->id == MSM_SEC_MI2S) {
+		struct snd_soc_pcm_runtime *rtd = substream->private_data;
+		struct snd_soc_card *card = rtd->card;
+		struct snd_soc_component *acomp = h7000_find_anlg_cdc(card);
+
+		if (acomp) {
+			msm_anlg_cdc_mclk_enable(acomp, 0, true);
+			dev_info(card->dev, "%s: H7000 SEC anlg mclk released\n",
+				 __func__);
+		}
+		h7000_put_ref_clks(card->dev);
+	}
 }
 
 static struct snd_soc_dai_ops msm_dai_q6_mi2s_ops = {
@@ -6542,6 +6715,16 @@ static int msm_dai_q6_mi2s_dev_probe(struct platform_device *pdev)
 	&msm_dai_q6_mi2s_dai[mi2s_intf], 1);
 	if (rc < 0)
 		goto err_register;
+
+	{
+		struct pinctrl *h7000_pctl = devm_pinctrl_get(&pdev->dev);
+		if (!IS_ERR(h7000_pctl)) {
+			struct pinctrl_state *h7000_st = pinctrl_lookup_state(
+				h7000_pctl, PINCTRL_STATE_DEFAULT);
+			if (!IS_ERR(h7000_st))
+				pinctrl_select_state(h7000_pctl, h7000_st);
+		}
+	}
 	return 0;
 
 err_register:

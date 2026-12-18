@@ -5,6 +5,8 @@
 
 #include <linux/input.h>
 #include <linux/of_gpio.h>
+#include <linux/io.h>
+#include <linux/pinctrl/consumer.h>
 #include <linux/module.h>
 #include <linux/platform_device.h>
 #include <linux/of_device.h>
@@ -4651,6 +4653,27 @@ int msm_mi2s_snd_startup(struct snd_pcm_substream *substream)
 	 */
 	mutex_lock(&mi2s_intf_conf[index].lock);
 	if (++mi2s_intf_conf[index].ref_cnt == 1) {
+		struct pinctrl *mi2s_pinctrl = devm_pinctrl_get(cpu_dai->dev);
+		if (!IS_ERR(mi2s_pinctrl)) {
+			struct pinctrl_state *st = pinctrl_lookup_state(
+				mi2s_pinctrl, PINCTRL_STATE_DEFAULT);
+			if (!IS_ERR(st))
+				pinctrl_select_state(mi2s_pinctrl, st);
+		}
+		if (index == SEC_MI2S) {
+			static const u32 sec_mux[] = { 3, 3, 4, 5 };
+			void __iomem *tlmm = ioremap(0x3918000, 0x4000);
+			int m;
+			if (tlmm) {
+				for (m = 0; m < 4; m++) {
+					u32 v = readl(tlmm + m * 0x1000);
+					v = (v & ~(0x7 << 2)) |
+						(sec_mux[m] << 2);
+					writel(v, tlmm + m * 0x1000);
+				}
+				iounmap(tlmm);
+			}
+		}
 		/* Check if msm needs to provide the clock to the interface */
 		if (!mi2s_intf_conf[index].msm_is_mi2s_master) {
 			mi2s_clk[index].clk_id = mi2s_ebit_clk[index];
@@ -4670,7 +4693,15 @@ int msm_mi2s_snd_startup(struct snd_pcm_substream *substream)
 				__func__, index, ret);
 			goto clk_off;
 		}
-		if (mi2s_intf_conf[index].msm_is_ext_mclk) {
+		if (mi2s_intf_conf[index].msm_is_ext_mclk || index == SEC_MI2S) {
+			if (index == SEC_MI2S) {
+				int m;
+				for (m = 0; m < MI2S_MAX; m++) {
+					mi2s_mclk[m].enable = 1;
+					afe_set_lpass_clock_v2(port_id,
+							       &mi2s_mclk[m]);
+				}
+			}
 			mi2s_mclk[index].enable = 1;
 			pr_debug("%s: Enabling mclk, clk_freq_in_hz = %u\n",
 				__func__, mi2s_mclk[index].clk_freq_in_hz);
@@ -4732,7 +4763,17 @@ void msm_mi2s_snd_shutdown(struct snd_pcm_substream *substream)
 			pr_err("%s:clock disable failed for MI2S (%d); ret=%d\n",
 				__func__, index, ret);
 
-		if (mi2s_intf_conf[index].msm_is_ext_mclk) {
+		{
+			struct pinctrl *mi2s_pinctrl =
+				devm_pinctrl_get(rtd->cpu_dai->dev);
+			if (!IS_ERR(mi2s_pinctrl)) {
+				struct pinctrl_state *st = pinctrl_lookup_state(
+					mi2s_pinctrl, PINCTRL_STATE_SLEEP);
+				if (!IS_ERR(st))
+					pinctrl_select_state(mi2s_pinctrl, st);
+			}
+		}
+		if (mi2s_intf_conf[index].msm_is_ext_mclk || index == SEC_MI2S) {
 			mi2s_mclk[index].enable = 0;
 			pr_debug("%s: Disabling mclk, clk_freq_in_hz = %u\n",
 				 __func__, mi2s_mclk[index].clk_freq_in_hz);
