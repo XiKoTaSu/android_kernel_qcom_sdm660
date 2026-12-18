@@ -434,9 +434,14 @@ static int audio_get_pinctrl(struct platform_device *pdev)
 	}
 
 	pinctrl = devm_pinctrl_get(dev);
-	if (IS_ERR_OR_NULL(pinctrl)) {
-		dev_err(dev, "%s: Unable to get pinctrl handle\n",
-			__func__);
+	if (IS_ERR(pinctrl)) {
+		ret = PTR_ERR(pinctrl);
+		if (ret != -EPROBE_DEFER)
+			dev_err(dev, "%s: Unable to get pinctrl handle (%d)\n",
+				__func__, ret);
+		return ret;
+	} else if (!pinctrl) {
+		dev_err(dev, "%s: NULL pinctrl handle\n", __func__);
 		return -EINVAL;
 	}
 	pnctrl_info->pinctrl = pinctrl;

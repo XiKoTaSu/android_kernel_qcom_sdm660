@@ -78,12 +78,15 @@ static int32_t msm_sensor_driver_cmd(struct msm_sensor_init_t *s_init,
 			&cfg->probed_info,
 			cfg->entity_name);
 		mutex_unlock(&s_init->imutex);
+		pr_info("H7000 SINIT_PROBE rc=%d entity=%s\n",
+			rc, cfg->entity_name);
 		if (rc < 0)
 			pr_err_ratelimited("%s failed (non-fatal) rc %d\n",
 				__func__, rc);
 		break;
 
 	case CFG_SINIT_PROBE_DONE:
+		pr_info("H7000 SINIT_PROBE_DONE\n");
 		s_init->module_init_status = 1;
 		wake_up(&s_init->state_wait);
 		break;

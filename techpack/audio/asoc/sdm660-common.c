@@ -4665,13 +4665,18 @@ int msm_mi2s_snd_startup(struct snd_pcm_substream *substream)
 			void __iomem *tlmm = ioremap(0x3918000, 0x4000);
 			int m;
 			if (tlmm) {
+				u32 vals[4];
 				for (m = 0; m < 4; m++) {
 					u32 v = readl(tlmm + m * 0x1000);
 					v = (v & ~(0x7 << 2)) |
 						(sec_mux[m] << 2);
 					writel(v, tlmm + m * 0x1000);
+					vals[m] = readl(tlmm + m * 0x1000);
 				}
 				iounmap(tlmm);
+				dev_info(rtd->card->dev,
+					 "%s: H7000 SEC TLMM=%08x %08x %08x %08x\n",
+					 __func__, vals[0], vals[1], vals[2], vals[3]);
 			}
 		}
 		/* Check if msm needs to provide the clock to the interface */
@@ -4693,15 +4698,7 @@ int msm_mi2s_snd_startup(struct snd_pcm_substream *substream)
 				__func__, index, ret);
 			goto clk_off;
 		}
-		if (mi2s_intf_conf[index].msm_is_ext_mclk || index == SEC_MI2S) {
-			if (index == SEC_MI2S) {
-				int m;
-				for (m = 0; m < MI2S_MAX; m++) {
-					mi2s_mclk[m].enable = 1;
-					afe_set_lpass_clock_v2(port_id,
-							       &mi2s_mclk[m]);
-				}
-			}
+		if (mi2s_intf_conf[index].msm_is_ext_mclk) {
 			mi2s_mclk[index].enable = 1;
 			pr_debug("%s: Enabling mclk, clk_freq_in_hz = %u\n",
 				__func__, mi2s_mclk[index].clk_freq_in_hz);
@@ -4773,7 +4770,7 @@ void msm_mi2s_snd_shutdown(struct snd_pcm_substream *substream)
 					pinctrl_select_state(mi2s_pinctrl, st);
 			}
 		}
-		if (mi2s_intf_conf[index].msm_is_ext_mclk || index == SEC_MI2S) {
+		if (mi2s_intf_conf[index].msm_is_ext_mclk) {
 			mi2s_mclk[index].enable = 0;
 			pr_debug("%s: Disabling mclk, clk_freq_in_hz = %u\n",
 				 __func__, mi2s_mclk[index].clk_freq_in_hz);
