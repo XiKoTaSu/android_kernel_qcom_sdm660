@@ -636,7 +636,7 @@ static int __init audio_notifier_init(void)
 	return 0;
 }
 #endif
-subsys_initcall(audio_notifier_init);
+module_init(audio_notifier_init);
 
 static void __exit audio_notifier_exit(void)
 {

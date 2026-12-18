@@ -109,6 +109,8 @@ static long msm_sensor_init_subdev_ioctl(struct v4l2_subdev *sd,
 	long rc = 0;
 	struct msm_sensor_init_t *s_init = v4l2_get_subdevdata(sd);
 
+	pr_info("H7000 SINIT ioctl cmd=0x%x\n", cmd);
+
 	CDBG("Enter");
 
 	/* Validate input parameters */
@@ -141,6 +143,7 @@ static long msm_sensor_init_subdev_do_ioctl(
 		(struct sensor_init_cfg_data32 *)arg;
 	struct sensor_init_cfg_data sensor_init_data;
 
+	pr_info("H7000 SINIT compat_do_ioctl cmd=0x%x\n", cmd);
 	switch (cmd) {
 	case VIDIOC_MSM_SENSOR_INIT_CFG32:
 		memset(&sensor_init_data, 0, sizeof(sensor_init_data));

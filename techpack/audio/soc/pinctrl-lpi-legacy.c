@@ -794,7 +794,7 @@ static int __init lpi_init(void)
 {
 	return platform_driver_register(&lpi_pinctrl_driver);
 }
-fs_initcall_sync(lpi_init);
+device_initcall_sync(lpi_init);
 
 static void __exit lpi_exit(void)
 {

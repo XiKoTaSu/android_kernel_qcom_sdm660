@@ -163,6 +163,9 @@ static long media_device_enum_entities(struct media_device *mdev, void *arg)
 				entd->group_id = 1;  /* CSID */
 			else
 				entd->group_id = idx;
+			if (entd->group_id == 14)
+				pr_info_once("H7000 media0 SINIT ent name=%s type=0x%x gid=%u\n",
+					     entd->name, entd->type, entd->group_id);
 		}
 	}
 
