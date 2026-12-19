@@ -92,6 +92,17 @@ static struct media_entity *find_entity(struct media_device *mdev, u32 id)
 
 	id &= ~MEDIA_ENT_ID_FLAG_NEXT;
 
+	if (!next && (!strcmp(mdev->model, "msm_config") ||
+		      !strcmp(mdev->model, "msm_camera"))) {
+		u32 seq = 0;
+
+		media_device_for_each_entity(entity, mdev) {
+			if (++seq == id)
+				return entity;
+		}
+		return NULL;
+	}
+
 	media_device_for_each_entity(entity, mdev) {
 		if (((media_entity_id(entity) == id) && !next) ||
 		    ((media_entity_id(entity) > id) && next)) {

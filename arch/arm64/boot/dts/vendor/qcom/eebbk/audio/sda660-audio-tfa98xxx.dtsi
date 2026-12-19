@@ -163,7 +163,6 @@
  */
 &clock_audio {
 	status = "okay";
-	qcom,codec-ext-clk-src = <12>;
 };
 
 &clock_audio_native {
@@ -237,7 +236,7 @@
 	 * hang was the i2c-probe firmware request (reverted in v28), NOT this
 	 * property, so aligning to stock is now safe.
 	 */
-	qcom,msm-mi2s-ext-mclk = <0 0 0 0>;
+	qcom,msm-mi2s-ext-mclk = <0 0 0 0 0>;
 	/*
 	 * H7000: SEC_MI2S must be master (LPASS generates BCLK/WS for the
 	 * TFA9891 amps). Stock h7000.dts has qcom,msm-mi2s-master = <0 1 0 0>;
@@ -245,7 +244,7 @@
 	 * external bit clock that never comes -> no BCLK/MCLK on the pins
 	 * (tfa STATUS: AREFS=0 CLKS=0 -> tfaRunStartup err5 NoClock).
 	 */
-	qcom,msm-mi2s-master = <0 1 0 0>;
+	qcom,msm-mi2s-master = <0 1 0 0 0>;
 };
 
 &msm_sdw_codec {
