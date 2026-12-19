@@ -1874,8 +1874,7 @@ static void msm_cpp_do_timeout_work(struct work_struct *work)
 	struct msm_cpp_frame_info_t *processed_frame[MAX_CPP_PROCESSING_FRAME];
 	struct cpp_device *cpp_dev = cpp_timer.data.cpp_dev;
 
-	pr_err("H7000 cpp_timer_callback j=%lu IRQGEN=0x%x RX=0x%x TX=0x%x OPPC=0x%x HW_IRQ=0x%x qlen=%d
-",
+	pr_err("H7000 cpp_timer_callback j=%lu IRQGEN=0x%x RX=0x%x TX=0x%x OPPC=0x%x HW_IRQ=0x%x qlen=%d\n",
 		jiffies,
 		msm_camera_io_r(cpp_dev->base + MSM_CPP_MICRO_IRQGEN_STAT),
 		msm_camera_io_r(cpp_dev->base + MSM_CPP_MICRO_FIFO_RX_STAT),
@@ -3584,8 +3583,7 @@ STREAM_BUFF_END:
 				mutex_unlock(&cpp_dev->mutex);
 				return -EINVAL;
 			}
-			pr_err("H7000 CPP_SET_CLOCK req=%lu actual=%lu avg=%llu inst=%llu
-",
+			pr_err("H7000 CPP_SET_CLOCK req=%lu actual=%lu avg=%llu inst=%llu\n",
 				clock_settings.clock_rate, clock_rate,
 				clock_settings.avg, clock_settings.inst);
 			msm_isp_util_update_clk_rate(clock_settings.clock_rate);
