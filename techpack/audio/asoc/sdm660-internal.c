@@ -925,19 +925,21 @@ static int msm_dmic_event(struct snd_soc_dapm_widget *w,
 	pr_debug("%s: event = %d\n", __func__, event);
 	switch (event) {
 	case SND_SOC_DAPM_PRE_PMU:
-		ret = msm_cdc_pinctrl_select_active_state(pdata->dmic_gpio_p);
-		if (ret < 0) {
-			pr_err("%s: gpio set cannot be activated %sd",
-					__func__, "dmic_gpio");
-			return ret;
+		if (pdata->dmic_gpio_p) {
+			ret = msm_cdc_pinctrl_select_active_state(
+							pdata->dmic_gpio_p);
+			if (ret < 0)
+				pr_debug("%s: gpio set cannot be activated %s (ignored)\n",
+					 __func__, "dmic_gpio");
 		}
 		break;
 	case SND_SOC_DAPM_POST_PMD:
-		ret = msm_cdc_pinctrl_select_sleep_state(pdata->dmic_gpio_p);
-		if (ret < 0) {
-			pr_err("%s: gpio set cannot be de-activated %sd",
-					__func__, "dmic_gpio");
-			return ret;
+		if (pdata->dmic_gpio_p) {
+			ret = msm_cdc_pinctrl_select_sleep_state(
+							pdata->dmic_gpio_p);
+			if (ret < 0)
+				pr_debug("%s: gpio set cannot be de-activated %s (ignored)\n",
+					 __func__, "dmic_gpio");
 		}
 		break;
 	default:
@@ -959,11 +961,12 @@ static int msm_int_mclk0_event(struct snd_soc_dapm_widget *w,
 	pr_debug("%s: event = %d\n", __func__, event);
 	switch (event) {
 	case SND_SOC_DAPM_PRE_PMU:
-		ret = msm_cdc_pinctrl_select_active_state(pdata->pdm_gpio_p);
-		if (ret < 0) {
-			pr_err("%s: gpio set cannot be activated %s\n",
-			       __func__, "int_pdm");
-			return ret;
+		if (pdata->pdm_gpio_p) {
+			ret = msm_cdc_pinctrl_select_active_state(
+							pdata->pdm_gpio_p);
+			if (ret < 0)
+				pr_debug("%s: gpio set cannot be activated %s (ignored)\n",
+					 __func__, "int_pdm");
 		}
 		msm_int_enable_dig_cdc_clk(component, 1, true);
 		msm_anlg_cdc_mclk_enable(component, 1, true);
@@ -971,11 +974,12 @@ static int msm_int_mclk0_event(struct snd_soc_dapm_widget *w,
 	case SND_SOC_DAPM_POST_PMD:
 		pr_debug("%s: mclk_res_ref = %d\n",
 			__func__, atomic_read(&pdata->int_mclk0_rsc_ref));
-		ret = msm_cdc_pinctrl_select_sleep_state(pdata->pdm_gpio_p);
-		if (ret < 0) {
-			pr_err("%s: gpio set cannot be de-activated %sd",
-					__func__, "int_pdm");
-			return ret;
+		if (pdata->pdm_gpio_p) {
+			ret = msm_cdc_pinctrl_select_sleep_state(
+							pdata->pdm_gpio_p);
+			if (ret < 0)
+				pr_debug("%s: gpio set cannot be de-activated %s (ignored)\n",
+					 __func__, "int_pdm");
 		}
 		pr_debug("%s: disabling MCLK\n", __func__);
 		/* disable the codec mclk config*/
