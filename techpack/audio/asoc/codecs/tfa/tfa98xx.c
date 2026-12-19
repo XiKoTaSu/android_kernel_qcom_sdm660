@@ -2449,8 +2449,16 @@ static void tfa98xx_dsp_init(struct tfa98xx *tfa98xx)
 			do_gettimeofday(&end);
 			diff = 1000 * (end.tv_sec - begin.tv_sec)
 			+ ((end.tv_usec - begin.tv_usec) / 1000);
-			pr_info("tfa_start profile %d, vstep %d success with %ld ms\n",
-				tfa98xx_profile, vsteps[0], diff);
+			{
+				unsigned int r0 = 0, r4 = 0, r6 = 0, r9 = 0;
+				regmap_read(tfa98xx->regmap, 0x00, &r0);
+				regmap_read(tfa98xx->regmap, 0x04, &r4);
+				regmap_read(tfa98xx->regmap, 0x06, &r6);
+				regmap_read(tfa98xx->regmap, 0x09, &r9);
+				dev_err(&tfa98xx->i2c->dev,
+					"H7000 tfa_start OK prof=%d vstep=%d %ldms R00=%04x R04=%04x R06=%04x R09=%04x\n",
+					tfa98xx_profile, vsteps[0], diff, r0, r4, r6, r9);
+			}
 			/* HTC_AUD_END */
 			/* Subsystem ready, tfa init complete */
 			dev_dbg(&tfa98xx->i2c->dev, "tfa_start success (%d)\n",
