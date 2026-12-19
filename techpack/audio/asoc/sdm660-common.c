@@ -4674,7 +4674,7 @@ int msm_mi2s_snd_startup(struct snd_pcm_substream *substream)
 					vals[m] = readl(tlmm + m * 0x1000);
 				}
 				iounmap(tlmm);
-				dev_info(rtd->card->dev,
+				dev_err(rtd->card->dev,
 					 "%s: H7000 SEC TLMM=%08x %08x %08x %08x\n",
 					 __func__, vals[0], vals[1], vals[2], vals[3]);
 			}

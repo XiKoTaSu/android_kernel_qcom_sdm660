@@ -78,7 +78,7 @@ static int32_t msm_sensor_driver_cmd(struct msm_sensor_init_t *s_init,
 			&cfg->probed_info,
 			cfg->entity_name);
 		mutex_unlock(&s_init->imutex);
-		pr_info("H7000 SINIT_PROBE rc=%d entity=%s\n",
+		pr_err("H7000 SINIT_PROBE rc=%d entity=%s\n",
 			rc, cfg->entity_name);
 		if (rc < 0)
 			pr_err_ratelimited("%s failed (non-fatal) rc %d\n",
@@ -86,7 +86,7 @@ static int32_t msm_sensor_driver_cmd(struct msm_sensor_init_t *s_init,
 		break;
 
 	case CFG_SINIT_PROBE_DONE:
-		pr_info("H7000 SINIT_PROBE_DONE\n");
+		pr_err("H7000 SINIT_PROBE_DONE\n");
 		s_init->module_init_status = 1;
 		wake_up(&s_init->state_wait);
 		break;
@@ -109,7 +109,7 @@ static long msm_sensor_init_subdev_ioctl(struct v4l2_subdev *sd,
 	long rc = 0;
 	struct msm_sensor_init_t *s_init = v4l2_get_subdevdata(sd);
 
-	pr_info("H7000 SINIT ioctl cmd=0x%x\n", cmd);
+	pr_err("H7000 SINIT ioctl cmd=0x%x\n", cmd);
 
 	CDBG("Enter");
 
@@ -143,7 +143,7 @@ static long msm_sensor_init_subdev_do_ioctl(
 		(struct sensor_init_cfg_data32 *)arg;
 	struct sensor_init_cfg_data sensor_init_data;
 
-	pr_info("H7000 SINIT compat_do_ioctl cmd=0x%x\n", cmd);
+	pr_err("H7000 SINIT compat_do_ioctl cmd=0x%x\n", cmd);
 	switch (cmd) {
 	case VIDIOC_MSM_SENSOR_INIT_CFG32:
 		memset(&sensor_init_data, 0, sizeof(sensor_init_data));

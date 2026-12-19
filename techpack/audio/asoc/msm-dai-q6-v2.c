@@ -5348,6 +5348,7 @@ static const char * const h7000_ref_clk_names[] = {
 	"audio_ext_pmi_clk",
 	"audio_ext_pm660_pmi_clk",
 	"audio_lpass_mclk",
+	"audio_lpass_mclk2",
 };
 #define H7000_NUM_REF_CLKS ARRAY_SIZE(h7000_ref_clk_names)
 static struct clk *h7000_ref_clks[H7000_NUM_REF_CLKS];
@@ -5357,7 +5358,6 @@ static struct clk *h7000_get_ref_clk(const char *want)
 	struct device_node *np;
 	struct of_phandle_args clkspec;
 	struct clk *clk;
-	int i;
 
 	for_each_compatible_node(np, NULL, "qcom,audio-ref-clk") {
 		if (!of_device_is_available(np))
@@ -5365,17 +5365,15 @@ static struct clk *h7000_get_ref_clk(const char *want)
 		memset(&clkspec, 0, sizeof(clkspec));
 		clkspec.np = np;
 		clkspec.args_count = 1;
-		for (i = 0; i < 8; i++) {
-			clkspec.args[0] = i;
-			clk = of_clk_get_from_provider(&clkspec);
-			if (IS_ERR(clk))
-				break;
-			if (!strcmp(__clk_get_name(clk), want)) {
-				of_node_put(np);
-				return clk;
-			}
-			clk_put(clk);
+		clkspec.args[0] = 0;
+		clk = of_clk_get_from_provider(&clkspec);
+		if (IS_ERR(clk))
+			continue;
+		if (!strcmp(__clk_get_name(clk), want)) {
+			of_node_put(np);
+			return clk;
 		}
+		clk_put(clk);
 	}
 	return ERR_PTR(-ENODEV);
 }
@@ -5423,11 +5421,11 @@ static int msm_dai_q6_mi2s_startup(struct snd_pcm_substream *substream,
 
 		if (acomp) {
 			int rc = msm_anlg_cdc_mclk_enable(acomp, 1, true);
-			dev_info(card->dev,
+			dev_err(card->dev,
 				 "%s: H7000 SEC anlg mclk enable ret %d\n",
 				 __func__, rc);
 		} else {
-			dev_info(card->dev,
+			dev_err(card->dev,
 				 "%s: H7000 analog codec not found\n",
 				 __func__);
 		}
@@ -5442,7 +5440,7 @@ static int msm_dai_q6_mi2s_startup(struct snd_pcm_substream *substream,
 				h7000_ref_clks[ci] = c;
 			}
 			ret = clk_prepare_enable(h7000_ref_clks[ci]);
-			dev_info(card->dev,
+			dev_err(card->dev,
 				 "%s: H7000 ref clk %s prepare_enable ret %d\n",
 				 __func__, h7000_ref_clk_names[ci], ret);
 		}
@@ -5459,7 +5457,7 @@ static int msm_dai_q6_mi2s_startup(struct snd_pcm_substream *substream,
 			ck.enable = 1;
 			r2 = afe_set_lpass_clock_v2(AFE_PORT_ID_INT0_MI2S_RX,
 						     &ck);
-			dev_info(card->dev,
+			dev_err(card->dev,
 				 "%s: H7000 INT0 INT_MCLK0 clk ret %d\n",
 				 __func__, r2);
 
@@ -5472,7 +5470,7 @@ static int msm_dai_q6_mi2s_startup(struct snd_pcm_substream *substream,
 			ck.enable = 1;
 			r2 = afe_set_lpass_clock_v2(AFE_PORT_ID_SECONDARY_MI2S_RX,
 						     &ck);
-			dev_info(card->dev,
+			dev_err(card->dev,
 				 "%s: H7000 SEC MCLK_1 id=%d rate=%u ret=%d\n",
 				 __func__, ck.clk_id, ck.clk_freq_in_hz, r2);
 		}
@@ -5640,7 +5638,7 @@ static int msm_dai_q6_mi2s_prepare(struct snd_pcm_substream *substream,
 		ck.clk_root = Q6AFE_LPASS_CLK_ROOT_DEFAULT;
 		ck.enable = 1;
 		r2 = afe_set_lpass_clock_v2(port_id, &ck);
-		dev_info(dai->dev, "%s: H7000 INT_MCLK0(9.6M) clk ret %d\n",
+		dev_err(dai->dev, "%s: H7000 INT_MCLK0(9.6M) clk ret %d\n",
 			 __func__, r2);
 
 		memset(&ck, 0, sizeof(ck));
@@ -5651,7 +5649,7 @@ static int msm_dai_q6_mi2s_prepare(struct snd_pcm_substream *substream,
 		ck.clk_root = Q6AFE_LPASS_CLK_ROOT_DEFAULT;
 		ck.enable = 1;
 		r2 = afe_set_lpass_clock_v2(port_id, &ck);
-		dev_info(dai->dev, "%s: H7000 SEC_IBIT id=%d rate=%u ret=%d\n",
+		dev_err(dai->dev, "%s: H7000 SEC_IBIT id=%d rate=%u ret=%d\n",
 			 __func__, ck.clk_id, ck.clk_freq_in_hz, r2);
 	}
 	if (!test_bit(STATUS_PORT_STARTED, dai_data->hwfree_status)) {

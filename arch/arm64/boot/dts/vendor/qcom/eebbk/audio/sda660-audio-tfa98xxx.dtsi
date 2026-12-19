@@ -163,10 +163,13 @@
  */
 &clock_audio {
 	status = "okay";
+	qcom,codec-ext-clk-src = <12>;
 };
 
 &clock_audio_native {
 	status = "okay";
+	qcom,codec-lpass-clk-id = <0x300>;
+	qcom,codec-lpass-ext-clk-freq = <11289600>;
 };
 
 &wcd_rst_gpio {

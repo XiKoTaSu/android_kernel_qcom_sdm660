@@ -4776,17 +4776,13 @@ irqreturn_t smblib_handle_switcher_power_ok(int irq, void *data)
 			 */
 			update_storm_count(wdata, BOOST_BACK_STORM_COUNT);
 		} else {
+			/* H7000: keep WEAK_CHARGER_VOTER (500mA) clamp instead of
+			 * suspending USBIN to 0mA, which disconnects USB/ADB and
+			 * causes repeated charge drop-outs on PC SDP / 5V adapters. */
 			smblib_err(chg,
-				"Reverse boost detected: voting 0mA to suspend input\n");
-			vote(chg->usb_icl_votable, BOOST_BACK_VOTER, true, 0);
-			vote(chg->awake_votable, BOOST_BACK_VOTER, true, 0);
-			/*
-			 * Remove the boost-back vote after a delay, to avoid
-			 * permanently suspending the input if the boost-back
-			 * condition is unintentionally hit.
-			 */
-			schedule_delayed_work(&chg->bb_removal_work,
-				msecs_to_jiffies(BOOST_BACK_UNVOTE_DELAY_MS));
+				"H7000: switcher-power-ok storm at weak ICL; keeping %dmA (no 0mA suspend)\n",
+				*chg->weak_chg_icl_ua / 1000);
+			reset_storm_count(wdata);
 		}
 	}
 

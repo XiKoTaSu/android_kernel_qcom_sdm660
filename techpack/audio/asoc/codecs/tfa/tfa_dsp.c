@@ -669,7 +669,7 @@ static enum Tfa98xx_Error _tfa98xx_dsp_system_stable(Tfa98xx_handle_t handle,
 	*ready = !((TFA_GET_BF_VALUE(handle, AREFS, status) == 0)
 			|| (TFA_GET_BF_VALUE(handle, CLKS, status) == 0));
 	if (!*ready)
-		pr_info("H7000 tfa not-stable: status=%04x arefs=%d clks=%d\n",
+		pr_err("H7000 tfa not-stable: status=%04x arefs=%d clks=%d\n",
 			status, TFA_GET_BF_VALUE(handle, AREFS, status),
 			TFA_GET_BF_VALUE(handle, CLKS, status));
 
