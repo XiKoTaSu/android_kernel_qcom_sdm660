@@ -166,9 +166,8 @@
 };
 
 &clock_audio_native {
-	status = "okay";
-	qcom,codec-lpass-clk-id = <0x300>;
-	qcom,codec-lpass-ext-clk-freq = <11289600>;
+	/* H7000: keep disabled so it does not claim LPI gpio18 from cdc_pdm_gpios (AMIC PDM_CLK) */
+	status = "disabled";
 };
 
 &wcd_rst_gpio {

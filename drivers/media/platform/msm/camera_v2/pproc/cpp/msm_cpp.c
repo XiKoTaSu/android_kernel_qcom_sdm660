@@ -984,7 +984,7 @@ static irqreturn_t msm_cpp_irq(int irq_num, void *data)
 
 		tasklet_schedule(&cpp_dev->cpp_tasklet);
 	} else if (irq_status & 0x7C0) {
-		pr_err("H7000 CPP EXC irq_status=0x%x OPPC=0x%x SP=0x%x\n",
+		pr_err_ratelimited("H7000 CPP EXC irq_status=0x%x OPPC=0x%x SP=0x%x\n",
 			irq_status,
 			msm_camera_io_r(cpp_dev->base + 0x50),
 			msm_camera_io_r(cpp_dev->base + 0x40));
