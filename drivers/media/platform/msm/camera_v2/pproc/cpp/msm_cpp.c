@@ -3542,6 +3542,8 @@ STREAM_BUFF_END:
 		}
 
 		if (clock_settings.clock_rate > 0) {
+			if (clock_settings.clock_rate < 540000000)
+				clock_settings.clock_rate = 540000000;
 			msm_cpp_core_clk_idx = msm_cpp_get_clock_index(cpp_dev,
 				"cpp_core_clk");
 			if (msm_cpp_core_clk_idx < 0) {
