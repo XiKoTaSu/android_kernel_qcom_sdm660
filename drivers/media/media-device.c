@@ -30,6 +30,9 @@
 #include <media/media-device.h>
 #include <media/media-devnode.h>
 #include <media/media-entity.h>
+#ifdef CONFIG_VIDEO_V4L2_SUBDEV_API
+#include <media/v4l2-subdev.h>
+#endif
 
 #ifdef CONFIG_MEDIA_CONTROLLER
 
@@ -177,6 +180,15 @@ static long media_device_enum_entities(struct media_device *mdev, void *arg)
 			if (entd->group_id == 14)
 				pr_err_once("H7000 media0 SINIT ent name=%s type=0x%x gid=%u\n",
 					     entd->name, entd->type, entd->group_id);
+#ifdef CONFIG_VIDEO_V4L2_SUBDEV_API
+			if (is_media_entity_v4l2_subdev(ent)) {
+				struct v4l2_subdev *sd =
+					media_entity_to_v4l2_subdev(ent);
+
+				if (sd->devnode)
+					entd->revision = sd->devnode->num;
+			}
+#endif
 		}
 	}
 
