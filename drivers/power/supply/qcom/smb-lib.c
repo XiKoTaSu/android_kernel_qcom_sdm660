@@ -4456,9 +4456,9 @@ static void smblib_handle_typec_removal(struct smb_charger *chg)
 
 		rc = smblib_masked_write(chg, USBIN_AICL_OPTIONS_CFG_REG,
 				SUSPEND_ON_COLLAPSE_USBIN_BIT,
-				SUSPEND_ON_COLLAPSE_USBIN_BIT);
+				0);
 		if (rc < 0)
-			smblib_err(chg, "Couldn't turn on SUSPEND_ON_COLLAPSE_USBIN_BIT rc=%d\n",
+			smblib_err(chg, "Couldn't keep SUSPEND_ON_COLLAPSE_USBIN_BIT off rc=%d\n",
 					rc);
 
 		chg->non_compliant_chg_detected = false;
@@ -4768,6 +4768,8 @@ irqreturn_t smblib_handle_switcher_power_ok(int irq, void *data)
 			smblib_err(chg,
 				"Weak charger detected: voting %dmA ICL\n",
 				*chg->weak_chg_icl_ua / 1000);
+			smblib_masked_write(chg, USBIN_AICL_OPTIONS_CFG_REG,
+					SUSPEND_ON_COLLAPSE_USBIN_BIT, 0);
 			vote(chg->usb_icl_votable, WEAK_CHARGER_VOTER,
 					true, *chg->weak_chg_icl_ua);
 			/*
