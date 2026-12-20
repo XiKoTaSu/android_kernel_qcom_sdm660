@@ -1059,6 +1059,9 @@ static void msm_cpp_do_tasklet(unsigned long data)
 				cmd_len = tx_fifo[i+1];
 				msg_id = tx_fifo[i+2];
 				if (msg_id == MSM_CPP_MSG_ID_FRAME_ACK) {
+				static int h7_dc;
+				if (h7_dc < 15)
+					pr_err("H7000 CPP_DONE #%d qlen=%d\n", h7_dc++, cpp_dev->processing_q.len);
 					CPP_DBG("Frame done!!\n");
 					/* delete CPP timer */
 					CPP_DBG("delete timer.\n");
@@ -1155,7 +1158,7 @@ static int cpp_init_hardware(struct cpp_device *cpp_dev)
 			__func__, rc);
 		goto pwr_collapse_reset;
 	}
-	pr_err("stream_cnt:%d\n", cpp_dev->stream_cnt);
+	pr_err("stream_cnt:%d fw=%s\n", cpp_dev->stream_cnt, cpp_dev->fw_name_bin ? cpp_dev->fw_name_bin : "null");
 	cpp_dev->stream_cnt = 0;
 	if (cpp_dev->fw_name_bin) {
 		msm_camera_enable_irq(cpp_dev->irq, false);
@@ -1882,6 +1885,19 @@ static void msm_cpp_do_timeout_work(struct work_struct *work)
 		msm_camera_io_r(cpp_dev->base + 0x50),
 		msm_camera_io_r(cpp_dev->cpp_hw_base + 0x10),
 		cpp_dev->processing_q.len);
+	if (cpp_timer.data.processed_frame[0]) {
+		struct msm_cpp_frame_info_t *pf = cpp_timer.data.processed_frame[0];
+		u32 sb = cpp_dev->payload_params.stripe_base;
+		u32 fe = (pf->msg_len > sb + cpp_dev->payload_params.rd_pntr_off) ?
+			pf->cpp_cmd_msg[sb + cpp_dev->payload_params.rd_pntr_off] : 0;
+		u32 we = (pf->msg_len > sb + cpp_dev->payload_params.wr_0_pntr_off) ?
+			pf->cpp_cmd_msg[sb + cpp_dev->payload_params.wr_0_pntr_off] : 0;
+		pr_err("H7000 CPP_TO_FRAME fid=%u id=0x%x len=%d st=%d..%d infd=%d outfd=%d fe=0x%x we=0x%x fw=%s\n",
+			pf->frame_id, pf->identity, pf->msg_len,
+			pf->first_stripe_index, pf->last_stripe_index,
+			pf->input_buffer_info.fd, pf->output_buffer_info[0].fd,
+			fe, we, cpp_dev->fw_name_bin ? cpp_dev->fw_name_bin : "null");
+	}
 	mutex_lock(&cpp_dev->mutex);
 
 	if (!work || (cpp_timer.data.cpp_dev->state != CPP_STATE_ACTIVE)) {
@@ -2070,6 +2086,25 @@ static int msm_cpp_send_frame_to_hardware(struct cpp_device *cpp_dev,
 	if (cpp_dev->processing_q.len < MAX_CPP_PROCESSING_FRAME) {
 		process_frame = frame_qcmd->command;
 		msm_cpp_dump_frame_cmd(process_frame);
+		{
+			static int h7_sc;
+			if (h7_sc < 15) {
+				u32 sb = cpp_dev->payload_params.stripe_base;
+				u32 fe = (process_frame->msg_len > sb + cpp_dev->payload_params.rd_pntr_off) ?
+					process_frame->cpp_cmd_msg[sb + cpp_dev->payload_params.rd_pntr_off] : 0;
+				u32 we = (process_frame->msg_len > sb + cpp_dev->payload_params.wr_0_pntr_off) ?
+					process_frame->cpp_cmd_msg[sb + cpp_dev->payload_params.wr_0_pntr_off] : 0;
+				pr_err("H7000 CPP_SEND #%d fid=%u id=0x%x len=%d st=%d..%d infd=%d outfd=%d dup=%d fe=0x%x we=0x%x m0=0x%x m1=0x%x\n",
+					h7_sc++, process_frame->frame_id, process_frame->identity,
+					process_frame->msg_len, process_frame->first_stripe_index,
+					process_frame->last_stripe_index,
+					process_frame->input_buffer_info.fd,
+					process_frame->output_buffer_info[0].fd,
+					process_frame->duplicate_output, fe, we,
+					process_frame->msg_len > 0 ? process_frame->cpp_cmd_msg[0] : 0,
+					process_frame->msg_len > 1 ? process_frame->cpp_cmd_msg[1] : 0);
+			}
+		}
 		spin_lock_irqsave(&cpp_timer.data.processed_frame_lock, flags);
 		msm_enqueue(&cpp_dev->processing_q,
 			&frame_qcmd->list_frame);
@@ -3552,9 +3587,6 @@ STREAM_BUFF_END:
 		}
 
 		if (clock_settings.clock_rate > 0) {
-			unsigned long orig_req = clock_settings.clock_rate;
-			/* H7000 v15: pin CPP strictly to 540MHz (MMPLL6) to prevent live PLL switch to MMPLL4/MMPLL10 hanging CPP */
-			clock_settings.clock_rate = 540000000;
 			msm_cpp_core_clk_idx = msm_cpp_get_clock_index(cpp_dev,
 				"cpp_core_clk");
 			if (msm_cpp_core_clk_idx < 0) {
@@ -3572,9 +3604,7 @@ STREAM_BUFF_END:
 				mutex_unlock(&cpp_dev->mutex);
 				return -EINVAL;
 			}
-			if (clk_get_rate(cpp_dev->cpp_clk[msm_cpp_core_clk_idx]) == clock_settings.clock_rate) {
-				clock_rate = clock_settings.clock_rate;
-			} else if (cpp_dev->cpp_cx_ipeak) {
+			if (cpp_dev->cpp_cx_ipeak) {
 				clock_rate = cpp_cx_ipeak_update(cpp_dev,
 					clock_settings.clock_rate,
 					msm_cpp_core_clk_idx);
@@ -3588,8 +3618,8 @@ STREAM_BUFF_END:
 				mutex_unlock(&cpp_dev->mutex);
 				return -EINVAL;
 			}
-			pr_err("H7000 CPP_SET_CLOCK orig=%lu set=%lu actual=%lu avg=%llu inst=%llu\n",
-				orig_req, clock_settings.clock_rate, clock_rate,
+			pr_err("H7000 CPP_SET_CLOCK req=%lu actual=%lu avg=%llu inst=%llu\n",
+				clock_settings.clock_rate, clock_rate,
 				clock_settings.avg, clock_settings.inst);
 			msm_isp_util_update_clk_rate(clock_settings.clock_rate);
 		}
