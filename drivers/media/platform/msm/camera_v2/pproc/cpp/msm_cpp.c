@@ -46,7 +46,7 @@
 
 #define ENABLE_CPP_LOW		0
 
-#define CPP_CMD_TIMEOUT_MS	300
+#define CPP_CMD_TIMEOUT_MS	120
 #define MSM_CPP_INVALID_OFFSET	0x00000000
 #define MSM_CPP_NOMINAL_CLOCK	266670000
 #define MSM_CPP_TURBO_CLOCK	320000000
@@ -984,10 +984,6 @@ static irqreturn_t msm_cpp_irq(int irq_num, void *data)
 
 		tasklet_schedule(&cpp_dev->cpp_tasklet);
 	} else if (irq_status & 0x7C0) {
-		pr_err_ratelimited("H7000 CPP EXC irq_status=0x%x OPPC=0x%x SP=0x%x\n",
-			irq_status,
-			msm_camera_io_r(cpp_dev->base + 0x50),
-			msm_camera_io_r(cpp_dev->base + 0x40));
 		pr_debug("irq_status: 0x%x\n", irq_status);
 		pr_debug("DEBUG_SP: 0x%x\n",
 			msm_camera_io_r(cpp_dev->base + 0x40));
@@ -1059,9 +1055,6 @@ static void msm_cpp_do_tasklet(unsigned long data)
 				cmd_len = tx_fifo[i+1];
 				msg_id = tx_fifo[i+2];
 				if (msg_id == MSM_CPP_MSG_ID_FRAME_ACK) {
-				static int h7_dc;
-				if (h7_dc < 15)
-					pr_err("H7000 CPP_DONE #%d qlen=%d\n", h7_dc++, cpp_dev->processing_q.len);
 					CPP_DBG("Frame done!!\n");
 					/* delete CPP timer */
 					CPP_DBG("delete timer.\n");
@@ -1140,7 +1133,7 @@ static int cpp_init_hardware(struct cpp_device *cpp_dev)
 		if (vbif_version == VBIF_VERSION_2_3_0)
 			cpp_dev->hw_info.cpp_hw_version = CPP_HW_VERSION_4_0_0;
 	}
-	pr_info("CPP HW Version: 0x%x\n", cpp_dev->hw_info.cpp_hw_version);
+	CPP_DBG("CPP HW Version: 0x%x\n", cpp_dev->hw_info.cpp_hw_version);
 	cpp_dev->hw_info.cpp_hw_caps =
 		msm_camera_io_r(cpp_dev->cpp_hw_base + 0x4);
 
@@ -1158,7 +1151,7 @@ static int cpp_init_hardware(struct cpp_device *cpp_dev)
 			__func__, rc);
 		goto pwr_collapse_reset;
 	}
-	pr_err("stream_cnt:%d fw=%s\n", cpp_dev->stream_cnt, cpp_dev->fw_name_bin ? cpp_dev->fw_name_bin : "null");
+	CPP_DBG("stream_cnt:%d\n", cpp_dev->stream_cnt);
 	cpp_dev->stream_cnt = 0;
 	if (cpp_dev->fw_name_bin) {
 		msm_camera_enable_irq(cpp_dev->irq, false);
@@ -1221,7 +1214,7 @@ static void cpp_release_hardware(struct cpp_device *cpp_dev)
 		rc = msm_cpp_update_bandwidth_setting(cpp_dev, 0, 0);
 	}
 	cpp_dev->stream_cnt = 0;
-	pr_info("cpp hw release done\n");
+	CPP_DBG("cpp hw release done\n");
 }
 
 static int32_t cpp_load_fw(struct cpp_device *cpp_dev, char *fw_name_bin)
@@ -1877,27 +1870,8 @@ static void msm_cpp_do_timeout_work(struct work_struct *work)
 	struct msm_cpp_frame_info_t *processed_frame[MAX_CPP_PROCESSING_FRAME];
 	struct cpp_device *cpp_dev = cpp_timer.data.cpp_dev;
 
-	pr_err("H7000 cpp_timer_callback j=%lu IRQGEN=0x%x RX=0x%x TX=0x%x OPPC=0x%x HW_IRQ=0x%x qlen=%d\n",
-		jiffies,
-		msm_camera_io_r(cpp_dev->base + MSM_CPP_MICRO_IRQGEN_STAT),
-		msm_camera_io_r(cpp_dev->base + MSM_CPP_MICRO_FIFO_RX_STAT),
-		msm_camera_io_r(cpp_dev->base + MSM_CPP_MICRO_FIFO_TX_STAT),
-		msm_camera_io_r(cpp_dev->base + 0x50),
-		msm_camera_io_r(cpp_dev->cpp_hw_base + 0x10),
-		cpp_dev->processing_q.len);
-	if (cpp_timer.data.processed_frame[0]) {
-		struct msm_cpp_frame_info_t *pf = cpp_timer.data.processed_frame[0];
-		u32 sb = cpp_dev->payload_params.stripe_base;
-		u32 fe = (pf->msg_len > sb + cpp_dev->payload_params.rd_pntr_off) ?
-			pf->cpp_cmd_msg[sb + cpp_dev->payload_params.rd_pntr_off] : 0;
-		u32 we = (pf->msg_len > sb + cpp_dev->payload_params.wr_0_pntr_off) ?
-			pf->cpp_cmd_msg[sb + cpp_dev->payload_params.wr_0_pntr_off] : 0;
-		pr_err("H7000 CPP_TO_FRAME fid=%u id=0x%x len=%d st=%d..%d infd=%d outfd=%d fe=0x%x we=0x%x fw=%s\n",
-			pf->frame_id, pf->identity, pf->msg_len,
-			pf->first_stripe_index, pf->last_stripe_index,
-			pf->input_buffer_info.fd, pf->output_buffer_info[0].fd,
-			fe, we, cpp_dev->fw_name_bin ? cpp_dev->fw_name_bin : "null");
-	}
+	pr_warn("cpp_timer_callback called. (jiffies=%lu)\n",
+		jiffies);
 	mutex_lock(&cpp_dev->mutex);
 
 	if (!work || (cpp_timer.data.cpp_dev->state != CPP_STATE_ACTIVE)) {
@@ -2086,25 +2060,6 @@ static int msm_cpp_send_frame_to_hardware(struct cpp_device *cpp_dev,
 	if (cpp_dev->processing_q.len < MAX_CPP_PROCESSING_FRAME) {
 		process_frame = frame_qcmd->command;
 		msm_cpp_dump_frame_cmd(process_frame);
-		{
-			static int h7_sc;
-			if (h7_sc < 15) {
-				u32 sb = cpp_dev->payload_params.stripe_base;
-				u32 fe = (process_frame->msg_len > sb + cpp_dev->payload_params.rd_pntr_off) ?
-					process_frame->cpp_cmd_msg[sb + cpp_dev->payload_params.rd_pntr_off] : 0;
-				u32 we = (process_frame->msg_len > sb + cpp_dev->payload_params.wr_0_pntr_off) ?
-					process_frame->cpp_cmd_msg[sb + cpp_dev->payload_params.wr_0_pntr_off] : 0;
-				pr_err("H7000 CPP_SEND #%d fid=%u id=0x%x len=%d st=%d..%d infd=%d outfd=%d dup=%d fe=0x%x we=0x%x m0=0x%x m1=0x%x\n",
-					h7_sc++, process_frame->frame_id, process_frame->identity,
-					process_frame->msg_len, process_frame->first_stripe_index,
-					process_frame->last_stripe_index,
-					process_frame->input_buffer_info.fd,
-					process_frame->output_buffer_info[0].fd,
-					process_frame->duplicate_output, fe, we,
-					process_frame->msg_len > 0 ? process_frame->cpp_cmd_msg[0] : 0,
-					process_frame->msg_len > 1 ? process_frame->cpp_cmd_msg[1] : 0);
-			}
-		}
 		spin_lock_irqsave(&cpp_timer.data.processed_frame_lock, flags);
 		msm_enqueue(&cpp_dev->processing_q,
 			&frame_qcmd->list_frame);
@@ -3618,9 +3573,8 @@ STREAM_BUFF_END:
 				mutex_unlock(&cpp_dev->mutex);
 				return -EINVAL;
 			}
-			pr_err("H7000 CPP_SET_CLOCK req=%lu actual=%lu avg=%llu inst=%llu\n",
-				clock_settings.clock_rate, clock_rate,
-				clock_settings.avg, clock_settings.inst);
+			if (clock_rate != clock_settings.clock_rate)
+				pr_err("clock rate differ from settings\n");
 			msm_isp_util_update_clk_rate(clock_settings.clock_rate);
 		}
 		break;
@@ -4744,7 +4698,7 @@ static int cpp_probe(struct platform_device *pdev)
 		goto bus_de_init;
 
 	media_entity_pads_init(&cpp_dev->msm_sd.sd.entity, 0, NULL);
-	cpp_dev->msm_sd.sd.entity.function = MSM_CAMERA_SUBDEV_CPP;
+	cpp_dev->msm_sd.sd.entity.group_id = MSM_CAMERA_SUBDEV_CPP;
 	cpp_dev->msm_sd.sd.entity.name = pdev->name;
 	cpp_dev->msm_sd.close_seq = MSM_SD_CLOSE_3RD_CATEGORY;
 	msm_sd_register(&cpp_dev->msm_sd);
@@ -4756,7 +4710,7 @@ static int cpp_probe(struct platform_device *pdev)
 #endif
 
 	cpp_dev->msm_sd.sd.devnode->fops = &msm_cpp_v4l2_subdev_fops;
-
+	cpp_dev->msm_sd.sd.entity.revision = cpp_dev->msm_sd.sd.devnode->num;
 
 	msm_camera_io_w(0x0, cpp_dev->base +
 					   MSM_CPP_MICRO_IRQGEN_MASK);
