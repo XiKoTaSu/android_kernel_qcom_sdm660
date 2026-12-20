@@ -3552,6 +3552,9 @@ STREAM_BUFF_END:
 		}
 
 		if (clock_settings.clock_rate > 0) {
+			unsigned long orig_req = clock_settings.clock_rate;
+			/* H7000 v15: pin CPP strictly to 540MHz (MMPLL6) to prevent live PLL switch to MMPLL4/MMPLL10 hanging CPP */
+			clock_settings.clock_rate = 540000000;
 			msm_cpp_core_clk_idx = msm_cpp_get_clock_index(cpp_dev,
 				"cpp_core_clk");
 			if (msm_cpp_core_clk_idx < 0) {
@@ -3569,7 +3572,9 @@ STREAM_BUFF_END:
 				mutex_unlock(&cpp_dev->mutex);
 				return -EINVAL;
 			}
-			if (cpp_dev->cpp_cx_ipeak) {
+			if (clk_get_rate(cpp_dev->cpp_clk[msm_cpp_core_clk_idx]) == clock_settings.clock_rate) {
+				clock_rate = clock_settings.clock_rate;
+			} else if (cpp_dev->cpp_cx_ipeak) {
 				clock_rate = cpp_cx_ipeak_update(cpp_dev,
 					clock_settings.clock_rate,
 					msm_cpp_core_clk_idx);
@@ -3583,8 +3588,8 @@ STREAM_BUFF_END:
 				mutex_unlock(&cpp_dev->mutex);
 				return -EINVAL;
 			}
-			pr_err("H7000 CPP_SET_CLOCK req=%lu actual=%lu avg=%llu inst=%llu\n",
-				clock_settings.clock_rate, clock_rate,
+			pr_err("H7000 CPP_SET_CLOCK orig=%lu set=%lu actual=%lu avg=%llu inst=%llu\n",
+				orig_req, clock_settings.clock_rate, clock_rate,
 				clock_settings.avg, clock_settings.inst);
 			msm_isp_util_update_clk_rate(clock_settings.clock_rate);
 		}
