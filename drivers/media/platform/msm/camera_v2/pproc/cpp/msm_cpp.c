@@ -1870,8 +1870,14 @@ static void msm_cpp_do_timeout_work(struct work_struct *work)
 	struct msm_cpp_frame_info_t *processed_frame[MAX_CPP_PROCESSING_FRAME];
 	struct cpp_device *cpp_dev = cpp_timer.data.cpp_dev;
 
-	pr_warn("cpp_timer_callback called. (jiffies=%lu)\n",
-		jiffies);
+	pr_warn("cpp_timer_callback j=%lu IRQGEN=0x%x RX=0x%x TX=0x%x OPPC=0x%x HW_IRQ=0x%x qlen=%d\n",
+		jiffies,
+		msm_camera_io_r(cpp_dev->base + MSM_CPP_MICRO_IRQGEN_STAT),
+		msm_camera_io_r(cpp_dev->base + MSM_CPP_MICRO_FIFO_RX_STAT),
+		msm_camera_io_r(cpp_dev->base + MSM_CPP_MICRO_FIFO_TX_STAT),
+		msm_camera_io_r(cpp_dev->base + 0x50),
+		msm_camera_io_r(cpp_dev->cpp_hw_base + 0x10),
+		cpp_dev->processing_q.len);
 	mutex_lock(&cpp_dev->mutex);
 
 	if (!work || (cpp_timer.data.cpp_dev->state != CPP_STATE_ACTIVE)) {
@@ -3559,6 +3565,8 @@ STREAM_BUFF_END:
 				mutex_unlock(&cpp_dev->mutex);
 				return -EINVAL;
 			}
+			if (clock_settings.avg > 0 && clock_settings.clock_rate < 540000000)
+				clock_settings.clock_rate = 540000000;
 			if (cpp_dev->cpp_cx_ipeak) {
 				clock_rate = cpp_cx_ipeak_update(cpp_dev,
 					clock_settings.clock_rate,
