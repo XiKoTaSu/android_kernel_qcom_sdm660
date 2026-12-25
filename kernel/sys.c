@@ -1249,13 +1249,13 @@ SYSCALL_DEFINE1(newuname, struct new_utsname __user *, name)
 	memcpy(&tmp, utsname(), sizeof(tmp));
 	up_read(&uts_sem);
 	/*
-	 * H7000 GSI hack: Android 16+/17 NetBpfLoad hard-requires kernel >= 5.4
-	 * ("Android 25Q2 requires kernel 5.4." in NetBpfLoad.cpp) and bails out
-	 * otherwise, causing a bpfloader-failed boot loop on our 4.19 kernel.
-	 * Report a 5.4.0 release string to netbpfload only.
+	 * H7000 GSI hack: Android 17 (26Q2) NetBpfLoad requires kernel >= 5.10
+	 * (25Q2 requires 5.4, 25Q4+ requires 5.10) and bails out otherwise,
+	 * causing a bpfloader-failed boot loop on our 4.19 kernel.
+	 * Report a 5.10.200 release string to netbpfload only.
 	 */
 	if (!strncmp(current->comm, "netbpfload", 10))
-		strscpy(tmp.release, "5.4.0-perf-g70eacd485a81", sizeof(tmp.release));
+		strscpy(tmp.release, "5.10.200-perf-g70eacd485a81", sizeof(tmp.release));
 	if (copy_to_user(name, &tmp, sizeof(tmp)))
 		return -EFAULT;
 
