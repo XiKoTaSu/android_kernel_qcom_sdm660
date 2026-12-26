@@ -1249,13 +1249,19 @@ SYSCALL_DEFINE1(newuname, struct new_utsname __user *, name)
 	memcpy(&tmp, utsname(), sizeof(tmp));
 	up_read(&uts_sem);
 	/*
-	 * H7000 GSI hack: Android 17 (26Q2) NetBpfLoad requires kernel >= 5.10
-	 * (25Q2 requires 5.4, 25Q4+ requires 5.10) and bails out otherwise,
-	 * causing a bpfloader-failed boot loop on our 4.19 kernel.
-	 * Report a 5.10.200 release string to netbpfload only.
+	 * H7000 GSI hack: Android 16+/17 mainline BPF code hard-requires newer
+	 * kernel versions and bails out on our 4.19 kernel:
+	 *  - NetBpfLoad (26Q2 / 25Q4 gate) requires >= 5.10
+	 *  - netd's libnetd_updatable BpfHandler (25Q2 gate) requires >= 5.4
+	 *    and aborts netd1shot -> reboot,netd1shot-fail when uname is 4.19.
+	 * Report 5.10.200 to netbpfload and 5.4.200 to netd, keeping netd on
+	 * the 5.4 BPF path (no 5.10-only getsockopt/sock_release tests) that
+	 * this backported 4.19 tree supports.
 	 */
 	if (!strncmp(current->comm, "netbpfload", 10))
 		strscpy(tmp.release, "5.10.200-perf-g70eacd485a81", sizeof(tmp.release));
+	else if (!strcmp(current->comm, "netd"))
+		strscpy(tmp.release, "5.4.200-perf-g70eacd485a81", sizeof(tmp.release));
 	if (copy_to_user(name, &tmp, sizeof(tmp)))
 		return -EFAULT;
 
